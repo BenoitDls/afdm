@@ -1,0 +1,19 @@
+# Exemple de Caddyfile pour le VPS.
+# Le certificat Let's Encrypt est obtenu par challenge DNS : aucun port n'a besoin d'être ouvert
+# sur Internet. Caddy doit être compilé avec le module de votre hébergeur DNS
+# (https://caddyserver.com/download, ex. caddy-dns/cloudflare, caddy-dns/ovh…).
+{
+	email admin@exemple.fr
+}
+
+afdm.exemple.fr {
+	# N'écouter que sur l'interface du VPN (adresse NetBird du VPS)
+	bind 100.64.0.10
+
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	}
+
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
