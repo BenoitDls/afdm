@@ -1,8 +1,9 @@
+import { sql } from 'drizzle-orm';
+import type { RuleAction, RuleCondition } from '#lib/rules/types.ts';
 import {
 	bigint,
 	date,
 	index,
-	integer,
 	jsonb,
 	pgEnum,
 	pgTable,
@@ -121,11 +122,13 @@ export const transaction = pgTable(
 		valueDate: date('value_date'),
 		amount: cents('amount').notNull(),
 		currency: text('currency').notNull().default('EUR'),
+		/** Libellé importé, tel que fourni par la banque (jamais modifié). */
 		label: text('label').notNull(),
 		counterparty: text('counterparty'),
 		source: transactionSource('source').notNull(),
 		/** Donnée brute reçue, conservée pour pouvoir re-catégoriser sans re-télécharger. */
 		raw: jsonb('raw'),
+		payeeId: uuid('payee_id').references(() => payee.id, { onDelete: 'set null' }),
 		categoryId: uuid('category_id').references(() => category.id, { onDelete: 'set null' }),
 		categorySource: categorySource('category_source'),
 		note: text('note'),
@@ -134,25 +137,38 @@ export const transaction = pgTable(
 	(t) => [
 		uniqueIndex('transaction_account_fingerprint_idx').on(t.accountId, t.fingerprint),
 		index('transaction_account_date_idx').on(t.accountId, t.bookingDate),
-		index('transaction_category_idx').on(t.categoryId)
+		index('transaction_category_idx').on(t.categoryId),
+		index('transaction_payee_idx').on(t.payeeId)
 	]
 );
 
-export const ruleMatch = pgEnum('rule_match', ['contains', 'regex']);
+/** Tiers : le nom propre d'un commerçant ou d'une personne (« Carrefour »), commun au foyer. */
+export const payee = pgTable(
+	'payee',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		name: text('name').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('payee_name_idx').on(sql`lower(${t.name})`)]
+);
 
-/** Règle de catégorisation automatique, appliquée par ordre de priorité croissante. */
-export const categorizationRule = pgTable('categorization_rule', {
+export const ruleStage = pgEnum('rule_stage', ['pre', 'default', 'post']);
+export const ruleConditionsOp = pgEnum('rule_conditions_op', ['and', 'or']);
+
+/**
+ * Règle automatique, sur le modèle d'Actual Budget : des conditions (reliées par ET ou OU)
+ * et des actions. Les règles tournent en trois étapes (pre, default, post) ; dans une étape,
+ * les plus précises passent en dernier et l'emportent. Voir lib/server/rules/.
+ */
+export const rule = pgTable('rule', {
 	id: uuid('id').primaryKey().defaultRandom(),
-	categoryId: uuid('category_id')
-		.notNull()
-		.references(() => category.id, { onDelete: 'cascade' }),
-	pattern: text('pattern').notNull(),
-	match: ruleMatch('match').notNull().default('contains'),
-	minAmount: cents('min_amount'),
-	maxAmount: cents('max_amount'),
-	accountId: uuid('account_id').references(() => account.id, { onDelete: 'cascade' }),
-	priority: integer('priority').notNull().default(100),
-	createdAt: createdAt()
+	stage: ruleStage('stage').notNull().default('default'),
+	conditionsOp: ruleConditionsOp('conditions_op').notNull().default('and'),
+	conditions: jsonb('conditions').$type<RuleCondition[]>().notNull(),
+	actions: jsonb('actions').$type<RuleAction[]>().notNull(),
+	createdAt: createdAt(),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
 
 /** Enveloppe mensuelle par catégorie, commune au foyer. */
@@ -176,4 +192,5 @@ export type Account = typeof account.$inferSelect;
 export type BankConnection = typeof bankConnection.$inferSelect;
 export type Transaction = typeof transaction.$inferSelect;
 export type Category = typeof category.$inferSelect;
-export type CategorizationRule = typeof categorizationRule.$inferSelect;
+export type Payee = typeof payee.$inferSelect;
+export type Rule = typeof rule.$inferSelect;

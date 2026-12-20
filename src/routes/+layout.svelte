@@ -15,6 +15,8 @@
 		{ href: '/', label: 'Accueil' },
 		{ href: '/transactions', label: 'Opérations' },
 		{ href: '/comptes', label: 'Comptes' },
+		{ href: '/tiers', label: 'Tiers' },
+		{ href: '/regles', label: 'Règles' },
 		{ href: '/import', label: 'Import' },
 		{ href: '/connexions', label: 'Banques' }
 	];

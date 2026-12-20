@@ -1,9 +1,8 @@
-import { eq, isNull, or } from 'drizzle-orm';
 import type { IncomingTransaction } from '#lib/server/bank/types.ts';
-import { categorize } from '#lib/server/categorize.ts';
-import { withFingerprints } from '#lib/server/sync/fingerprint.ts';
 import type { Database } from '#lib/server/db/index.ts';
-import { categorizationRule, transaction } from '#lib/server/db/schema.ts';
+import { transaction } from '#lib/server/db/schema.ts';
+import { classify, loadRules, payeeDirectory } from '#lib/server/rules/index.ts';
+import { withFingerprints } from '#lib/server/sync/fingerprint.ts';
 
 export interface IngestResult {
 	received: number;
@@ -12,8 +11,8 @@ export interface IngestResult {
 }
 
 /**
- * Enregistre des transactions pour un compte : calcule les empreintes, applique les règles
- * de catégorisation et ignore celles déjà connues. Sert à la synchro comme aux imports.
+ * Enregistre des transactions pour un compte : calcule les empreintes, détermine le tiers
+ * et applique les règles, puis ignore celles déjà connues. Sert à la synchro comme aux imports.
  */
 export async function ingestTransactions(
 	db: Database,
@@ -23,14 +22,23 @@ export async function ingestTransactions(
 ): Promise<IngestResult> {
 	if (incoming.length === 0) return { received: 0, inserted: 0, duplicates: 0 };
 
-	const rules = await db
-		.select()
-		.from(categorizationRule)
-		.where(or(isNull(categorizationRule.accountId), eq(categorizationRule.accountId, accountId)));
+	const rules = await loadRules(db);
+	const payees = await payeeDirectory(db);
 
-	const rows = withFingerprints(incoming).map((t) => {
-		const categoryId = categorize({ label: t.label, amount: t.amount, accountId }, rules);
-		return {
+	const rows = [];
+	for (const t of withFingerprints(incoming)) {
+		const result = await classify(
+			{
+				importedPayee: t.label,
+				accountId,
+				amount: t.amount,
+				notes: null,
+				categoryId: null
+			},
+			rules,
+			payees
+		);
+		rows.push({
 			accountId,
 			fingerprint: t.fingerprint,
 			externalId: t.externalId ?? null,
@@ -42,10 +50,12 @@ export async function ingestTransactions(
 			counterparty: t.counterparty ?? null,
 			source,
 			raw: t.raw ?? null,
-			categoryId,
-			categorySource: categoryId ? ('rule' as const) : null
-		};
-	});
+			payeeId: result.payeeId,
+			note: result.notes,
+			categoryId: result.categoryId,
+			categorySource: result.categoryId ? ('rule' as const) : null
+		});
+	}
 
 	let inserted = 0;
 	for (let i = 0; i < rows.length; i += 500) {

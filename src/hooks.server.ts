@@ -4,12 +4,22 @@ import { building } from '$app/env';
 import { SESSION_COOKIE, validateSession } from '#lib/server/auth.ts';
 import { db, runMigrations } from '#lib/server/db/index.ts';
 import { startJobs } from '#lib/server/jobs.ts';
+import { reapplyRules } from '#lib/server/rules/index.ts';
 import { seedDefaultCategories } from '#lib/server/seed.ts';
+import { transaction } from '#lib/server/db/schema.ts';
+import { isNull } from 'drizzle-orm';
 
 export const init: ServerInit = async () => {
 	if (building) return;
 	await runMigrations();
 	await seedDefaultCategories(db);
+	// Opérations antérieures à l'arrivée des tiers : on leur en attribue un.
+	const [withoutPayee] = await db
+		.select({ id: transaction.id })
+		.from(transaction)
+		.where(isNull(transaction.payeeId))
+		.limit(1);
+	if (withoutPayee) await reapplyRules(db);
 	await startJobs();
 };
 

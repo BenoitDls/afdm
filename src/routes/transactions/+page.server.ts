@@ -1,8 +1,9 @@
 import { fail } from '@sveltejs/kit';
-import { and, asc, desc, eq, gte, ilike, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { visibleAccounts } from '#lib/server/access.ts';
 import { db } from '#lib/server/db/index.ts';
-import { account, category, transaction } from '#lib/server/db/schema.ts';
+import { account, category, payee, transaction } from '#lib/server/db/schema.ts';
+import { learnCategory } from '#lib/server/rules/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { formText, isUuid } from '#lib/server/form.ts';
 
@@ -17,7 +18,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		du: params.get('du') ?? '',
 		au: params.get('au') ?? '',
 		q: params.get('q') ?? '',
-		categorie: params.get('categorie') ?? ''
+		categorie: params.get('categorie') ?? '',
+		tiers: params.get('tiers') ?? ''
 	};
 	const page = Math.max(1, Number(params.get('page')) || 1);
 
@@ -25,9 +27,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (isUuid(filters.compte)) conditions.push(eq(transaction.accountId, filters.compte));
 	if (isDate(filters.du)) conditions.push(gte(transaction.bookingDate, filters.du));
 	if (isDate(filters.au)) conditions.push(lte(transaction.bookingDate, filters.au));
+	if (isUuid(filters.tiers)) conditions.push(eq(transaction.payeeId, filters.tiers));
 	if (filters.q) {
 		const escaped = filters.q.replace(/[\\%_]/g, (c) => `\\${c}`);
-		conditions.push(ilike(transaction.label, `%${escaped}%`));
+		conditions.push(
+			or(ilike(transaction.label, `%${escaped}%`), ilike(payee.name, `%${escaped}%`))
+		);
 	}
 	if (filters.categorie === 'aucune') conditions.push(isNull(transaction.categoryId));
 	else if (isUuid(filters.categorie))
@@ -40,6 +45,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				id: transaction.id,
 				bookingDate: transaction.bookingDate,
 				label: transaction.label,
+				payeeId: transaction.payeeId,
+				payeeName: payee.name,
 				amount: transaction.amount,
 				currency: transaction.currency,
 				categoryId: transaction.categoryId,
@@ -48,6 +55,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			})
 			.from(transaction)
 			.innerJoin(account, eq(transaction.accountId, account.id))
+			.leftJoin(payee, eq(transaction.payeeId, payee.id))
 			.where(where)
 			.orderBy(desc(transaction.bookingDate), desc(transaction.createdAt))
 			.limit(PAGE_SIZE)
@@ -59,6 +67,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			})
 			.from(transaction)
 			.innerJoin(account, eq(transaction.accountId, account.id))
+			.leftJoin(payee, eq(transaction.payeeId, payee.id))
 			.where(where),
 		db
 			.select({ id: account.id, name: account.name })
@@ -97,7 +106,7 @@ export const actions: Actions = {
 			return fail(400, { error: 'Requête invalide' });
 
 		const [visible] = await db
-			.select({ id: transaction.id })
+			.select({ id: transaction.id, payeeId: transaction.payeeId })
 			.from(transaction)
 			.innerJoin(account, eq(transaction.accountId, account.id))
 			.where(and(eq(transaction.id, id), visibleAccounts(locals.user!.id)));
@@ -107,6 +116,10 @@ export const actions: Actions = {
 			.update(transaction)
 			.set({ categoryId, categorySource: categoryId ? 'manual' : null })
 			.where(eq(transaction.id, id));
-		return { ok: true };
+
+		// Apprentissage : ce tiers ira désormais dans cette catégorie.
+		const learned =
+			categoryId && visible.payeeId ? await learnCategory(db, visible.payeeId, categoryId) : 0;
+		return { learned };
 	}
 };

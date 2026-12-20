@@ -8,6 +8,20 @@
       "when": 1797784895530,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797786479127,
+      "tag": "0001_payees_and_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797786479502,
+      "tag": "0002_drop_old_rules",
+      "breakpoints": true
     }
   ]
 }

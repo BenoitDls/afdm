@@ -12,7 +12,8 @@ Application web progressive (PWA) open source et auto-hébergée pour gérer le 
 - Synchronisation planifiée (par défaut à 6 h, 12 h et 18 h, heure de Paris) avec dédoublonnage.
 - Import de relevés CSV (formats des banques françaises) et OFX.
 - Liste des opérations avec recherche, filtres par compte, catégorie et période, et catégorisation manuelle.
-- Règles de catégorisation automatique (moteur prêt, écran de gestion à venir).
+- Tiers déduits des libellés bancaires (« CB CARREFOUR MARKET 02/01 » → « Carrefour Market »), renommage et fusion.
+- Règles sur le modèle d'Actual Budget : conditions (libellé importé, tiers, compte, montant…) reliées par ET/OU, actions, trois étapes (renommage, catégorisation, après), la règle la plus précise l'emporte. Catégoriser une opération à la main crée la règle du tiers et l'applique à ses autres opérations.
 - Installable sur iPhone et ordinateur (manifeste et service worker).
 
 ## Stack

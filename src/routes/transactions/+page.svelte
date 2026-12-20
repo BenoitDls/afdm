@@ -6,7 +6,7 @@
 	import { formatDate } from '#lib/money.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const pageHref = (n: number) => {
 		const params = { ...Object.fromEntries(page.url.searchParams), page: String(n) };
@@ -18,6 +18,14 @@
 
 <h1 class="mb-4 text-xl font-semibold">Opérations</h1>
 
+{#if form?.learned}
+	<p
+		class="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+	>
+		Règle enregistrée : {form.learned} autre(s) opération(s) de ce tiers ont été catégorisée(s).
+	</p>
+{/if}
+
 <form
 	method="GET"
 	class="mb-4 grid gap-3 card sm:grid-cols-2 lg:grid-cols-5"
@@ -25,7 +33,8 @@
 >
 	<label class="flex flex-col gap-1 text-xs text-slate-500 lg:col-span-2">
 		Recherche
-		<input type="search" name="q" value={data.filters.q} placeholder="Libellé…" />
+		<input type="search" name="q" value={data.filters.q} placeholder="Tiers ou libellé…" />
+		{#if data.filters.tiers}<input type="hidden" name="tiers" value={data.filters.tiers} />{/if}
 	</label>
 	<label class="flex flex-col gap-1 text-xs text-slate-500">
 		Compte
@@ -72,8 +81,10 @@
 		{#each data.transactions as item (item.id)}
 			<li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
 				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm font-medium" title={item.label}>{item.label}</p>
-					<p class="text-xs text-slate-500">{formatDate(item.bookingDate)} · {item.accountName}</p>
+					<p class="truncate text-sm font-medium">{item.payeeName ?? item.label}</p>
+					<p class="truncate text-xs text-slate-500" title={item.label}>
+						{formatDate(item.bookingDate)} · {item.accountName} · {item.label}
+					</p>
 				</div>
 				<form
 					method="POST"
