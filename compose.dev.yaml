@@ -1,4 +1,5 @@
 # Base PostgreSQL pour le développement local : npm run db:start
+name: afdm-dev
 services:
   db:
     image: postgres:18
