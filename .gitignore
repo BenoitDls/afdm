@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Dépendances et builds
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
+
+# Secrets et environnements locaux
+.env
+.env.*
+!.env.example
+
+# Éditeurs
+.vscode/
+.idea/
