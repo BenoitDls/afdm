@@ -12,5 +12,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		maxAge: 600
 	});
 	const authorizationUrl = await beginOidcLogin(`${url.origin}/auth/callback`, cookies);
-	redirect(303, authorizationUrl);
+	// Redirection vers le fournisseur OIDC (URL issue de sa configuration de découverte).
+	redirect(303, authorizationUrl, { external: true });
 };

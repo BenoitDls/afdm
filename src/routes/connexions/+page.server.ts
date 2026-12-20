@@ -49,7 +49,8 @@ export const actions: Actions = {
 			redirectUri: `${url.origin}/connexions/retour`,
 			state
 		});
-		redirect(303, consentUrl);
+		// Redirection vers la page de consentement de l’agrégateur bancaire.
+		redirect(303, consentUrl, { external: true });
 	},
 
 	sync: async ({ request, locals }) => {

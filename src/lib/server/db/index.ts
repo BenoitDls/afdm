@@ -4,7 +4,7 @@ import postgres from 'postgres';
 import * as schema from './schema';
 import { DATABASE_URL } from '$app/env/private';
 
-const client = postgres(DATABASE_URL);
+const client = postgres(DATABASE_URL, { onnotice: () => {} });
 
 export const db = drizzle(client, { schema });
 export type Database = typeof db;
